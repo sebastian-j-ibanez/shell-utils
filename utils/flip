@@ -18,8 +18,9 @@ usage() {
   echo "Usage: flip <mode>"
   echo ""
   echo "Modes:"
-  echo "  dark     Switch to dark theme"
-  echo "  light    Switch to light theme"
+  echo "  dark           Switch to dark theme"
+  echo "  light          Switch to light theme"
+  echo "  theme [NAME]   Switch to specified theme"
   echo ""
   echo "Note: Requires GHOSTTY_CONFIG, GHOSTTY_DARK, GHOSTTY_LIGHT,"
   echo "      HELIX_CONFIG, HELIX_DARK, and HELIX_LIGHT to be set."
@@ -51,6 +52,15 @@ case "$MODE" in
         GHOSTTY_THEME="$GHOSTTY_LIGHT"
         HELIX_THEME="$HELIX_LIGHT"
         ;;
+    theme)
+        THEME="$2"
+        if [[ -z "$THEME" ]]; then
+            usage
+            return 1
+        fi
+        GHOSTTY_THEME="$THEME"
+        HELIX_THEME="$THEME"
+        ;;
     *)
         usage
         ;;
@@ -60,8 +70,5 @@ esac
 replace_first_line "$GHOSTTY_CONFIG" "$SETTING$GHOSTTY_THEME"
 replace_first_line "$HELIX_CONFIG"  "$SETTING\"$HELIX_THEME\""
 
-# Launch ghostty (detached from current shell).
-nohup ghostty >/dev/null 2>&1 &
-disown
-
-exec exit
+# Reload running Ghostty instances for the current user.
+pkill -USR2 -u "$(id -u)" -x ghostty

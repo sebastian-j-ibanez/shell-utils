@@ -1,4 +1,4 @@
-#!/usr/bin/env zsh
+#!/usr/bin/env bash
 
 # clone
 #   SSH Git clone utility.
@@ -23,10 +23,10 @@ usage() {
 
 case $# in
     1)
-        git clone git@github.com:${GIT_USERNAME}/$1
+        git clone "git@github.com:${GIT_USERNAME}/$1"
     ;;
     2)
-        git clone git@github.com:${GIT_USERNAME}/$1 $2
+        git clone "git@github.com:${GIT_USERNAME}/$1" "$2"
     ;;
     *) 
         usage

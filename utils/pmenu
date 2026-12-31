@@ -1,70 +1,29 @@
-#! /usr/bin/zsh
-
-# pmenu
-#   Manage suspended processes.
-#
-# Note:
-#   This script must be run by sourcing the file,
-#   otherwise it will not have access to the
-#   shells suspended processes. 
-#
-# Example usage:
-#   . ./pmenu resume
-
-usage() {
-  echo "Usage: pmenu <command>"
-  echo ""
-  echo "Commands:"
-  echo "  resume    Resume a suspended job"
-  echo "  kill      Kill a suspended job"
-  echo ""
-  echo "Note: This script must be sourced, not executed directly."
-  return 1
-}
-
-command="$1"
-
-if [[ -z $command ]]; then
-  usage
-  return 1
+#!/usr/bin/env bash
+# Source with resume or kill, e.g. source ~/.local/bin/pmenu resume
+if [[ ${BASH_SOURCE[0]} == "$0" || ( ${1-} != resume && ${1-} != kill ) ]]; then
+  echo "Usage: source pmenu {resume|kill}" >&2
+  return 1 2>/dev/null || exit 1
 fi
 
-case $command in
-  resume | kill)
-    job_array=()
-    while read -r line; do
-      if [[ $line =~ '^\[([0-9]+)\]\s+[+-]?\s+[a-z]+(\s+\([^)]+\))?\s+(.*)$' ]]; then
-        num=$match[1]
-        cmd=$match[3]
-        job_array+=("$num $cmd")
-      fi
-    done < <(jobs)
-    
-    if [[ ${#job_array[@]} -eq 0 ]]; then
-      echo -e "\e[33mNo suspended jobs\e[0m"
-      return 0
-    fi
+# Job control must run in the interactive shell.
+_job_menu() {
+  unset -f _job_menu
+  local stopped selected
+  stopped=$(jobs -s)
+  [[ -n $stopped ]] || { echo 'No suspended jobs'; return; }
+  if command -v gum >/dev/null; then
+    selected=$(gum choose --header="$1 job:" <<< "$stopped") || return
+  else
+    local -a choices
+    mapfile -t choices <<< "$stopped"
+    select selected in "${choices[@]}"; do break; done
+  fi
+  [[ $selected =~ ^\[([0-9]+)\] ]] || return
+  if [[ $1 == resume ]]; then
+    fg "%${BASH_REMATCH[1]}"
+  else
+    kill -KILL "%${BASH_REMATCH[1]}"
+  fi
+}
 
-    selected=$(printf '%s\n' "${job_array[@]}" | gum choose \
-      --header="$command job:" \
-      --cursor.foreground="2" \
-      --selected.foreground="2" \
-      --item.foreground="7" \
-      --header.foreground="4")
-    
-    if [[ -n $selected ]]; then
-      num=${selected%% *}
-      if [[ $command == "resume" ]]; then
-        fg %$num
-      else
-        kill -kill %$num
-      fi
-    else
-      return 1
-    fi
-    ;;
-  *)
-    usage
-    return 1
-    ;;
-esac
+_job_menu "$1"
